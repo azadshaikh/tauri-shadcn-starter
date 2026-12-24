@@ -26,17 +26,31 @@ const child = spawn(exe, [], {
 const base = 'http://127.0.0.1:' + port;
 let browser;
 try {
-  for (let n = 0; n < 100; n++) {
-    if (child.exitCode !== null) throw new Error('Test app exited. Close any other test instance.');
-    if (
-      await fetch(base + '/json/version')
-        .then((r) => r.ok)
-        .catch(() => false)
-    )
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null)
+      throw Error(
+        'Test app exited with code ' +
+          child.exitCode +
+          '. Check WebView2 and close other test instances.',
+      );
+    const response = await fetch(base + '/json/version', { signal: AbortSignal.timeout(1500) }).catch(
+      () => null,
+    );
+    if (response?.ok) {
+      const version = await response.json();
+      console.log('WebView2 ready', version.Browser);
+      browser = await chromium.connectOverCDP(base, { timeout: 10000 });
       break;
-    await sleep(150);
+    }
+    await sleep(250);
   }
-  browser = await chromium.connectOverCDP(base);
+  if (!browser)
+    throw Error(
+      'No WebView2 debugging endpoint after 60s for PID ' +
+        child.pid +
+        '. Verify the runtime and check startup dialogs.',
+    );
   const ctx = browser.contexts()[0];
   const page = ctx.pages()[0] ?? (await ctx.waitForEvent('page'));
   page.setDefaultTimeout(6000);
