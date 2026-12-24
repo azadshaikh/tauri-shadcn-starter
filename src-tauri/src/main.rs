@@ -125,7 +125,9 @@ fn open(a: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
         .hidden_title(true);
     #[cfg(not(target_os = "macos"))]
     let b = b.decorations(false);
+    trace_startup("creating WebView");
     let w = b.build()?;
+    trace_startup("WebView created");
     w.show()?;
     w.set_focus()?;
     changed(a);
@@ -301,7 +303,13 @@ async fn perform(app: AppHandle, window: WebviewWindow, action: String) -> Resul
     };
     Ok(if ok { "ok" } else { "unavailable" }.into())
 }
+fn trace_startup(stage: &str) {
+    if cfg!(debug_assertions) && std::env::var_os("STARTER_TEST_TRACE").is_some() {
+        eprintln!("Desktop test: {stage}");
+    }
+}
 fn main() {
+    trace_startup("starting");
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show(app, None)
@@ -375,6 +383,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            trace_startup("initializing plugins");
             if updates::enabled() {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -398,6 +407,7 @@ fn main() {
                     ..Default::default()
                 }),
             });
+            trace_startup("initializing tray");
             if feature("tray") && menus::tray(a).is_err() {
                 eprintln!("Tray unavailable");
             }

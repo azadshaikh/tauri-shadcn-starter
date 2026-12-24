@@ -9,21 +9,25 @@ import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createServer } from 'node:net';
+import { readFile } from 'node:fs/promises';
+import { mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 import config from '../app.config.json' with { type: 'json' };
 if (process.platform !== 'win32') throw new Error('These tests use Windows WebView2.');
-const server = createServer();
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const { port } = server.address();
-await new Promise((r) => server.close(r));
+const profile = mkdtempSync(resolve(tmpdir(), 'starter-webview-'));
 const exe = resolve('src-tauri/target/debug/' + binary + '.exe');
 const child = spawn(exe, [], {
   windowsHide: true,
   stdio: 'inherit',
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
+  env: {
+    ...process.env,
+    WEBVIEW2_USER_DATA_FOLDER: profile,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-gpu --no-first-run',
+    STARTER_TEST_TRACE: '1',
+  },
 });
-const base = 'http://127.0.0.1:' + port;
+
 let browser;
 try {
   const deadline = Date.now() + 60000;
@@ -34,23 +38,31 @@ try {
           child.exitCode +
           '. Check WebView2 and close other test instances.',
       );
-    const response = await fetch(base + '/json/version', { signal: AbortSignal.timeout(1500) }).catch(
-      () => null,
-    );
-    if (response?.ok) {
-      const version = await response.json();
-      console.log('WebView2 ready', version.Browser);
-      browser = await chromium.connectOverCDP(base, { timeout: 10000 });
+    const portFile = resolve(profile, 'EBWebView', 'DevToolsActivePort');
+    const [port, endpoint] = (await readFile(portFile, 'utf8').catch(() => '')).trim().split(/\r?\n/);
+    if (Number(port) > 0 && endpoint?.startsWith('/devtools/browser/')) {
+      browser = await chromium.connectOverCDP('ws://127.0.0.1:' + port + endpoint, { timeout: 10000 });
+      console.log('WebView2 ready', browser.version());
       break;
     }
     await sleep(250);
   }
-  if (!browser)
+  if (!browser) {
+    console.error('Profile entries', readdirSync(profile));
+    const diagnostic =
+      'Get-Process -Id ' +
+      child.pid +
+      ' | Select-Object ProcessName,MainWindowTitle,Responding; Get-CimInstance Win32_Process -Filter "Name = \'msedgewebview2.exe\'" | Select-Object ProcessId,ParentProcessId';
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', diagnostic], {
+      stdio: 'inherit',
+      windowsHide: true,
+    });
     throw Error(
       'No WebView2 debugging endpoint after 60s for PID ' +
         child.pid +
         '. Verify the runtime and check startup dialogs.',
     );
+  }
   const ctx = browser.contexts()[0];
   const page = ctx.pages()[0] ?? (await ctx.waitForEvent('page'));
   page.setDefaultTimeout(6000);
@@ -195,4 +207,5 @@ try {
     await sleep(800);
     if (child.exitCode === null) child.kill();
   }
+  rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
 }
