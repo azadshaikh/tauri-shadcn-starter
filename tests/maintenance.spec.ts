@@ -28,7 +28,7 @@ function fixture(dir: string, file = 'index.js') {
   return path;
 }
 beforeEach(() => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'starter-check-')));
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), 'starter-check-')));
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 afterEach(() => {

@@ -6,8 +6,8 @@ import * as platform from './platform.mjs';
 import policy from '../../maintenance.json' with { type: 'json' };
 const mode = process.argv[2];
 try {
-  const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
-  if (root !== realpathSync('.')) throw Error('Run from the starter root');
+  const root = realpathSync.native(fileURLToPath(new URL('../../', import.meta.url)));
+  if (root !== realpathSync.native('.')) throw Error('Run from the starter root');
   if (!['disk', 'preview', 'auto', 'clean', 'deep', 'all'].includes(mode)) throw Error('Unknown mode');
   if (mode === 'all' && !process.argv.includes('--yes'))
     throw Error('Confirm with npm run clean:all -- --yes');
