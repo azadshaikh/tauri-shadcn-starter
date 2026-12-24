@@ -125,6 +125,19 @@ fn open(a: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
         .hidden_title(true);
     #[cfg(not(target_os = "macos"))]
     let b = b.decorations(false);
+    // Elevated Windows hosts ignore browser flags supplied via WebView2 environment
+    // variables. Only the separate debug smoke application can opt into automation.
+    #[cfg(all(windows, debug_assertions))]
+    let b = match std::env::var_os("STARTER_SMOKE_PROFILE") {
+        Some(profile)
+            if a.config().identifier == format!("{}.smoke", config()["id"].as_str().unwrap()) =>
+        {
+            trace_startup("isolated smoke profile");
+            b.data_directory(profile.into())
+                .additional_browser_args("--remote-debugging-port=0 --disable-gpu --no-first-run")
+        }
+        _ => b,
+    };
     trace_startup("creating WebView");
     let w = b.build()?;
     trace_startup("WebView created");

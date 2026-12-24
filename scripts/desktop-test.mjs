@@ -22,8 +22,7 @@ const child = spawn(exe, [], {
   stdio: 'inherit',
   env: {
     ...process.env,
-    WEBVIEW2_USER_DATA_FOLDER: profile,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --disable-gpu --no-first-run',
+    STARTER_SMOKE_PROFILE: profile,
     STARTER_TEST_TRACE: '1',
   },
 });
