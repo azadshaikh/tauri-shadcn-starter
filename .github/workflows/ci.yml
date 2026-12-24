@@ -1,0 +1,62 @@
+name: Desktop checks
+on:
+  push:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      rebrand:
+        type: boolean
+        description: Exercise setup and rename on disposable runners
+        default: false
+permissions:
+  contents: read
+jobs:
+  desktop:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf rpm xvfb xauth xdotool dbus-x11
+      - run: rustup default stable
+      - run: npm install -g npm@11.21.3 --no-audit --no-fund
+      - run: npm ci
+      - if: inputs.rebrand
+        run: node scripts/release/rebrand.mjs
+      - run: npm run check
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - if: runner.os == 'Windows'
+        run: npm run test:dev
+      - if: runner.os == 'Windows'
+        run: npm run test:desktop
+      - run: npm run make -- -- --locked
+      - if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/release/test-install.ps1
+      - if: github.event_name == 'workflow_dispatch' && runner.os != 'Windows'
+        run: bash scripts/release/test-install.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.rpm
+            src-tauri/target/release/bundle/**/*.AppImage

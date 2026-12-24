@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Tauri Desktop Starter'
+  short_description: 'Build and test Tauri desktop features'
+  default_prompt: 'Use $tauri-desktop-starter to extend this starter and verify the desktop workflow.'

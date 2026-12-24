@@ -1,0 +1,15 @@
+{
+  "singleQuote": true,
+  "printWidth": 105,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "src-tauri/target/**",
+    "src-tauri/gen/**",
+    "dist/**",
+    "src/renderer/components/ui/**",
+    "package-lock.json",
+    "docs/**",
+    "*.md",
+    "assets/**"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "dev.azadshaikh.tauristarter",
+  "scheme": "tauristarter",
+  "repository": "azadshaikh/tauri-shadcn-starter",
+  "profileName": "",
+  "updateBase": "",
+  "starterRevision": "",
+  "features": {
+    "tray": true,
+    "notifications": true,
+    "shortcut": true,
+    "deepLinks": true,
+    "launchAtLogin": true,
+    "updates": true
+  },
+  "primaryColor": "#c8430b",
+  "secondaryColor": "#f1f2f4",
+  "updatePublicKey": ""
+}
